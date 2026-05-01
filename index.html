@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Hero Clicker</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bangers&family=Russo+One&display=swap');
+
+* { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+html, body { height: 100%; overflow: hidden; }
+
+body {
+  font-family: 'Russo One', sans-serif;
+  background: #0a0a14;
+  color: #fff;
+}
+
+.bg {
+  position: fixed; inset: 0;
+  background:
+    radial-gradient(ellipse at 30% 50%, rgba(220,30,60,0.18), transparent 60%),
+    radial-gradient(ellipse at 70% 50%, rgba(255,214,10,0.08), transparent 60%),
+    radial-gradient(circle, #1a1a2e 1.2px, transparent 1.2px) 0 0/14px 14px,
+    #0a0a14;
+  z-index: 0;
+}
+
+.action-lines {
+  position: fixed; inset: 0;
+  background: repeating-conic-gradient(from 0deg at 50% 50%,
+    transparent 0deg 4deg, rgba(255,255,255,0.04) 4deg 5deg);
+  z-index: 1; pointer-events: none;
+  opacity: 0; transition: opacity 0.15s;
+}
+.action-lines.active { opacity: 1; }
+
+.app {
+  position: relative; z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr 360px;
+  grid-template-rows: auto 1fr;
+  height: 100vh;
+}
+
+.topbar {
+  grid-column: 1 / -1;
+  padding: 18px 32px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 4px solid #dc1e3c;
+  background: linear-gradient(180deg, rgba(0,0,0,0.55), transparent);
+  backdrop-filter: blur(6px);
+}
+
+.title {
+  font-family: 'Bangers', cursive;
+  font-size: 30px;
+  letter-spacing: 4px;
+  color: #ffd60a;
+  text-shadow: 3px 3px 0 #dc1e3c, 6px 6px 0 #000;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.gear-btn {
+  width: 44px; height: 44px;
+  background: rgba(0,0,0,0.4);
+  border: 2px solid #ffd60a;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  color: #ffd60a;
+}
+.gear-btn:hover {
+  background: #ffd60a;
+  color: #dc1e3c;
+  transform: rotate(60deg);
+  box-shadow: 0 0 14px rgba(255,214,10,0.5);
+}
+.gear-btn svg { width: 24px; height: 24px; display: block; }
+
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.75);
+  z-index: 100;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(4px);
+  animation: fadeIn 0.2s ease-out;
+}
+.modal-overlay.show { display: flex; }
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.modal {
+  background: linear-gradient(180deg, #1a1a2e, #0a0a14);
+  border: 4px solid #ffd60a;
+  width: min(420px, 92vw);
+  max-height: 88vh;
+  overflow-y: auto;
+  box-shadow: 0 0 40px rgba(220,30,60,0.4), 8px 8px 0 #dc1e3c;
+  animation: pop 0.25s cubic-bezier(.2,.8,.4,1);
+}
+
+@keyframes pop {
+  from { transform: scale(0.85) rotate(-2deg); opacity: 0; }
+  to { transform: scale(1) rotate(0); opacity: 1; }
+}
+
+.modal-header {
+  padding: 18px 22px;
+  border-bottom: 3px solid #dc1e3c;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: rgba(220,30,60,0.1);
+}
+
+.modal-title {
+  font-family: 'Bangers', cursive;
+  font-size: 28px;
+  letter-spacing: 3px;
+  color: #ffd60a;
+  text-shadow: 2px 2px 0 #dc1e3c, 4px 4px 0 #000;
+}
+
+.close-btn {
+  width: 36px; height: 36px;
+  background: transparent;
+  border: 2px solid #fff;
+  color: #fff;
+  font-family: 'Bangers', cursive;
+  font-size: 22px;
+  cursor: pointer;
+  transition: all 0.15s;
+  display: flex; align-items: center; justify-content: center;
+}
+.close-btn:hover { background: #dc1e3c; border-color: #dc1e3c; }
+
+.modal-body { padding: 22px; }
+
+.settings-section {
+  margin-bottom: 22px;
+}
+.settings-section:last-child { margin-bottom: 0; }
+
+.section-label {
+  font-family: 'Bangers', cursive;
+  font-size: 16px;
+  letter-spacing: 2px;
+  color: #ffd60a;
+  margin-bottom: 10px;
+  border-bottom: 2px solid rgba(255,214,10,0.3);
+  padding-bottom: 4px;
+}
+
+.setting-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+  font-family: 'Russo One', sans-serif;
+  font-size: 13px;
+  letter-spacing: 1px;
+}
+
+.toggle {
+  position: relative;
+  width: 50px; height: 26px;
+  background: #2a2a3e;
+  border: 2px solid #555;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.toggle.on { background: #00ff88; border-color: #00ff88; }
+.toggle::after {
+  content: '';
+  position: absolute;
+  top: 1px; left: 1px;
+  width: 18px; height: 18px;
+  background: #fff;
+  transition: transform 0.2s;
+}
+.toggle.on::after { transform: translateX(24px); background: #0a0a14; }
+
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+  font-size: 13px;
+  letter-spacing: 1px;
+  color: rgba(255,255,255,0.8);
+}
+.stat-row span:last-child {
+  font-family: 'Bangers', cursive;
+  font-size: 18px;
+  color: #ffd60a;
+  letter-spacing: 1.5px;
+}
+
+.danger-btn {
+  width: 100%;
+  padding: 12px;
+  background: transparent;
+  border: 3px solid #dc1e3c;
+  color: #dc1e3c;
+  font-family: 'Bangers', cursive;
+  font-size: 18px;
+  letter-spacing: 3px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.danger-btn:hover {
+  background: #dc1e3c;
+  color: #fff;
+  box-shadow: 4px 4px 0 #000;
+  transform: translate(-2px, -2px);
+}
+.danger-btn.confirm {
+  background: #dc1e3c;
+  color: #fff;
+  animation: pulse 0.6s infinite;
+}
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 rgba(220,30,60,0.6); }
+  50% { box-shadow: 0 0 16px rgba(220,30,60,0.9); }
+}
+
+.volume-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+.volume-row .vol-label {
+  font-family: 'Russo One', sans-serif;
+  font-size: 13px;
+  letter-spacing: 1px;
+  flex-shrink: 0;
+}
+.volume-slider {
+  flex: 1;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 8px;
+  background: linear-gradient(90deg, #ffd60a var(--fill, 50%), #2a2a3e var(--fill, 50%));
+  border: 2px solid #555;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.volume-slider:hover { border-color: #ffd60a; }
+.volume-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px; height: 22px;
+  background: #ffd60a;
+  border: 2px solid #000;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 #dc1e3c;
+}
+.volume-slider::-moz-range-thumb {
+  width: 16px; height: 22px;
+  background: #ffd60a;
+  border: 2px solid #000;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 #dc1e3c;
+  border-radius: 0;
+}
+.vol-value {
+  font-family: 'Bangers', cursive;
+  font-size: 18px;
+  letter-spacing: 1.5px;
+  color: #ffd60a;
+  min-width: 48px;
+  text-align: right;
+}
+
+.counter-value {
+  font-family: 'Bangers', cursive;
+  font-size: 56px;
+  color: #fff;
+  text-shadow: 3px 3px 0 #dc1e3c, 6px 6px 0 #000;
+  line-height: 1;
+  display: inline-block;
+  transition: transform 0.08s;
+}
+.counter-value.bump { transform: scale(1.08); }
+
+.counter-label {
+  font-family: 'Bangers', cursive;
+  font-size: 22px;
+  color: #ffd60a;
+  letter-spacing: 3px;
+  margin-left: 10px;
+}
+
+.cps {
+  font-family: 'Russo One', sans-serif;
+  font-size: 13px;
+  color: rgba(255,255,255,0.55);
+  margin-top: 4px;
+  letter-spacing: 1px;
+}
+
+.stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.hero-wrap {
+  position: relative;
+  cursor: pointer;
+  transition: transform 0.08s ease-out;
+  will-change: transform;
+}
+.hero-wrap:active { transform: scale(0.94); }
+.hero-wrap.hit { animation: hit 0.18s; }
+
+@keyframes hit {
+  0%, 100% { transform: translate(0,0) rotate(0); }
+  20% { transform: translate(-3px, 2px) rotate(-1.5deg) scale(0.96); }
+  60% { transform: translate(3px, -1px) rotate(1.5deg) scale(1.02); }
+}
+
+.hero-svg {
+  width: min(58vh, 460px);
+  height: auto;
+  filter: drop-shadow(0 18px 30px rgba(220,30,60,0.45));
+}
+
+@keyframes idle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+.hero-idle { animation: idle 2.6s ease-in-out infinite; }
+
+.click-text {
+  position: absolute;
+  font-family: 'Bangers', cursive;
+  font-size: 44px;
+  color: #ffd60a;
+  text-shadow: 3px 3px 0 #dc1e3c, 5px 5px 0 #000;
+  pointer-events: none;
+  white-space: nowrap;
+  animation: burst 0.85s cubic-bezier(.2,.8,.4,1) forwards;
+  transform-origin: center;
+}
+
+@keyframes burst {
+  0%   { transform: translate(-50%, -50%) scale(0.2) rotate(var(--r, 0deg)); opacity: 1; }
+  20%  { transform: translate(-50%, -50%) scale(1.25) rotate(var(--r, 0deg)); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, -120px))) scale(0.9) rotate(var(--r, 0deg)); opacity: 0; }
+}
+
+.combo {
+  position: absolute;
+  top: 24px; left: 50%;
+  transform: translateX(-50%);
+  font-family: 'Bangers', cursive;
+  font-size: 22px;
+  letter-spacing: 2px;
+  color: #00ff88;
+  text-shadow: 2px 2px 0 #000;
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+.combo.show { opacity: 1; }
+
+.sidebar {
+  background: linear-gradient(180deg, #14142a, #0a0a14);
+  border-left: 4px solid #ffd60a;
+  padding: 22px 18px;
+  overflow-y: auto;
+}
+
+.sidebar::-webkit-scrollbar { width: 6px; }
+.sidebar::-webkit-scrollbar-track { background: rgba(0,0,0,0.3); }
+.sidebar::-webkit-scrollbar-thumb { background: #dc1e3c; }
+
+.sidebar-title {
+  font-family: 'Bangers', cursive;
+  font-size: 28px;
+  letter-spacing: 3px;
+  color: #ffd60a;
+  text-shadow: 2px 2px 0 #dc1e3c, 4px 4px 0 #000;
+  margin-bottom: 18px;
+  text-align: center;
+}
+
+.upgrade {
+  background: rgba(0,0,0,0.45);
+  border: 2px solid rgba(255,255,255,0.08);
+  padding: 14px;
+  margin-bottom: 11px;
+  cursor: pointer;
+  transition: all 0.15s;
+  position: relative;
+  overflow: hidden;
+}
+
+.upgrade::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,214,10,0.12), transparent);
+  transform: translateX(-100%);
+  transition: transform 0.5s;
+}
+.upgrade:hover::before { transform: translateX(100%); }
+
+.upgrade.affordable {
+  border-color: #ffd60a;
+  box-shadow: 0 0 14px rgba(255,214,10,0.25);
+}
+.upgrade.affordable:hover { transform: translateX(-4px); border-color: #fff; }
+.upgrade.locked { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
+
+.upgrade-header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 4px;
+}
+
+.upgrade-name {
+  font-family: 'Bangers', cursive;
+  font-size: 20px;
+  letter-spacing: 1.5px;
+  color: #fff;
+}
+
+.upgrade-level {
+  font-family: 'Russo One';
+  font-size: 11px;
+  background: #dc1e3c;
+  padding: 2px 8px;
+  letter-spacing: 1px;
+}
+
+.upgrade-desc {
+  font-size: 11px;
+  color: rgba(255,255,255,0.6);
+  margin-bottom: 6px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.upgrade-cost {
+  font-family: 'Bangers', cursive;
+  font-size: 18px;
+  letter-spacing: 1.5px;
+  color: rgba(255,255,255,0.5);
+}
+.upgrade.affordable .upgrade-cost { color: #00ff88; }
+
+.credit {
+  position: fixed;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: 'Bangers', cursive;
+  font-size: 14px;
+  letter-spacing: 3px;
+  color: #ffd60a;
+  text-shadow: 2px 2px 0 #dc1e3c, 3px 3px 0 #000;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0.85;
+}
+
+@media (max-width: 720px) {
+  .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; }
+  .sidebar { border-left: none; border-top: 4px solid #ffd60a; max-height: 38vh; }
+  .hero-svg { width: 60vw; }
+  .counter-value { font-size: 38px; }
+  .title { font-size: 22px; }
+}
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<div class="action-lines" id="actionLines"></div>
+<div class="credit">MADE BY HADI123</div>
+
+<div class="app">
+  <div class="topbar">
+    <div class="title-row">
+      <button class="gear-btn" id="gearBtn" aria-label="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
+      <div class="title">★ HERO CLICKER ★</div>
+    </div>
+    <div style="text-align: right;">
+      <div>
+        <span class="counter-value" id="counter">0</span>
+        <span class="counter-label">PTS</span>
+      </div>
+      <div class="cps" id="cps">+1/click • +0/sec</div>
+    </div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="combo" id="combo"></div>
+    <div class="hero-wrap hero-idle" id="hero">
+      <svg class="hero-svg" viewBox="0 0 400 480" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#dc1e3c" stop-opacity="0.5"/>
+            <stop offset="100%" stop-color="#dc1e3c" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="maskGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#e8244a"/>
+            <stop offset="100%" stop-color="#7a0d22"/>
+          </linearGradient>
+          <linearGradient id="eyeGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="100%" stop-color="#9ee0ff"/>
+          </linearGradient>
+        </defs>
+
+        <!-- glow halo -->
+        <circle cx="200" cy="240" r="210" fill="url(#glow)"/>
+
+        <!-- neck/shoulders -->
+        <path d="M 95 460 Q 200 380 305 460 L 305 480 L 95 480 Z"
+              fill="#15080d" stroke="#000" stroke-width="5"/>
+        <path d="M 140 440 Q 200 410 260 440" stroke="#000" stroke-width="3" fill="none" opacity="0.5"/>
+
+        <!-- head/mask shape -->
+        <ellipse cx="200" cy="240" rx="125" ry="165"
+                 fill="url(#maskGrad)" stroke="#000" stroke-width="6"/>
+
+        <!-- shadow on side -->
+        <path d="M 200 80 Q 290 100 320 210 Q 325 340 250 405 L 200 420 Z"
+              fill="#000" opacity="0.22"/>
+
+        <!-- highlight -->
+        <path d="M 130 160 Q 110 210 120 280" stroke="#fff" stroke-width="4"
+              fill="none" opacity="0.25" stroke-linecap="round"/>
+
+        <!-- gold chevron emblem -->
+        <path d="M 158 138 L 200 178 L 242 138" stroke="#ffd60a" stroke-width="9"
+              fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M 158 138 L 200 178 L 242 138" stroke="#000" stroke-width="2"
+              fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.3"/>
+
+        <!-- left eye lens (angular) -->
+        <path d="M 128 218 L 178 202 L 198 234 L 146 252 Z"
+              fill="url(#eyeGrad)" stroke="#000" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M 138 215 L 168 207 L 170 220 L 145 228 Z"
+              fill="#ffffff" opacity="0.85"/>
+
+        <!-- right eye lens -->
+        <path d="M 272 218 L 222 202 L 202 234 L 254 252 Z"
+              fill="url(#eyeGrad)" stroke="#000" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M 262 215 L 232 207 L 230 220 L 255 228 Z"
+              fill="#ffffff" opacity="0.85"/>
+
+        <!-- cheek panel lines -->
+        <path d="M 122 290 Q 132 330 124 370" stroke="#000" stroke-width="3"
+              fill="none" opacity="0.55"/>
+        <path d="M 278 290 Q 268 330 276 370" stroke="#000" stroke-width="3"
+              fill="none" opacity="0.55"/>
+
+        <!-- mouth line -->
+        <path d="M 158 322 Q 200 342 242 322" stroke="#000" stroke-width="5"
+              fill="none" stroke-linecap="round"/>
+
+        <!-- jaw shadow -->
+        <path d="M 145 350 Q 200 385 255 350" stroke="#000" stroke-width="3"
+              fill="none" opacity="0.4"/>
+      </svg>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <div class="sidebar-title">⚡ UPGRADES ⚡</div>
+    <div id="upgrades"></div>
+  </div>
+</div>
+
+<!-- Settings Modal -->
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title">⚙ SETTINGS</div>
+      <button class="close-btn" id="closeBtn" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+
+      <div class="settings-section">
+        <div class="section-label">SOUND</div>
+        <div class="setting-row">
+          <span>Click sound</span>
+          <div class="toggle on" id="toggleSound" data-key="sound"></div>
+        </div>
+        <div class="volume-row">
+          <span class="vol-label">VOLUME</span>
+          <input type="range" min="0" max="100" value="60" class="volume-slider" id="volumeSlider">
+          <span class="vol-value" id="volValue">60</span>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="section-label">EFFECTS</div>
+        <div class="setting-row">
+          <span>Click bursts (POW! BAM!)</span>
+          <div class="toggle on" id="toggleBursts" data-key="bursts"></div>
+        </div>
+        <div class="setting-row">
+          <span>Action lines on combo</span>
+          <div class="toggle on" id="toggleLines" data-key="lines"></div>
+        </div>
+        <div class="setting-row">
+          <span>Hero idle animation</span>
+          <div class="toggle on" id="toggleIdle" data-key="idle"></div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="section-label">STATS</div>
+        <div class="stat-row"><span>Total Clicks</span><span id="statClicks">0</span></div>
+        <div class="stat-row"><span>Best Combo</span><span id="statCombo">0</span></div>
+        <div class="stat-row"><span>Points / Click</span><span id="statPerClick">1</span></div>
+        <div class="stat-row"><span>Points / Sec</span><span id="statPerSec">0</span></div>
+      </div>
+
+      <div class="settings-section">
+        <div class="section-label">DANGER ZONE</div>
+        <button class="danger-btn" id="resetBtn">RESET PROGRESS</button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== game state =====
+const state = {
+  pts: 0,
+  perClick: 1,
+  perSecond: 0,
+  combo: 0,
+  comboTimer: 0,
+  totalClicks: 0,
+  bestCombo: 0,
+};
+
+const settings = {
+  bursts: true,
+  lines: true,
+  idle: true,
+  sound: true,
+  volume: 60,
+};
+
+// ===== audio (web audio click sound) =====
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    catch (e) { return false; }
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return true;
+}
+
+function playClick() {
+  if (!settings.sound || settings.volume === 0) return;
+  if (!ensureAudio()) return;
+
+  const now = audioCtx.currentTime;
+  const vol = (settings.volume / 100) * 0.5;
+
+  // short noise burst with steep decay envelope = "tick"
+  const len = Math.floor(audioCtx.sampleRate * 0.04);
+  const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 6);
+  }
+  const noise = audioCtx.createBufferSource();
+  noise.buffer = buf;
+
+  const hp = audioCtx.createBiquadFilter();
+  hp.type = 'highpass';
+  // tiny pitch variation so repeated clicks don't feel robotic
+  hp.frequency.value = 1400 + Math.random() * 600;
+
+  const noiseGain = audioCtx.createGain();
+  noiseGain.gain.setValueAtTime(vol, now);
+  noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+
+  noise.connect(hp);
+  hp.connect(noiseGain);
+  noiseGain.connect(audioCtx.destination);
+  noise.start(now);
+  noise.stop(now + 0.06);
+
+  // tiny low thump for body
+  const osc = audioCtx.createOscillator();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(220, now);
+  osc.frequency.exponentialRampToValueAtTime(90, now + 0.04);
+  const oscGain = audioCtx.createGain();
+  oscGain.gain.setValueAtTime(vol * 0.4, now);
+  oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+  osc.connect(oscGain);
+  oscGain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + 0.06);
+}
+
+const upgrades = [
+  { id: 'fists',   name: 'Stronger Fists',    desc: '+1 per click',   baseCost: 15,    scale: 1.15, type: 'click', value: 1,  level: 0 },
+  { id: 'sidekick',name: 'Trained Sidekick',  desc: '+1 per second',  baseCost: 100,   scale: 1.15, type: 'auto',  value: 1,  level: 0 },
+  { id: 'gloves',  name: 'Power Gloves',      desc: '+5 per click',   baseCost: 500,   scale: 1.18, type: 'click', value: 5,  level: 0 },
+  { id: 'squad',   name: 'Hero Squad',        desc: '+5 per second',  baseCost: 2500,  scale: 1.18, type: 'auto',  value: 5,  level: 0 },
+  { id: 'cosmic',  name: 'Cosmic Energy',     desc: '+25 per click',  baseCost: 12000, scale: 1.20, type: 'click', value: 25, level: 0 },
+  { id: 'league',  name: 'Justice League',    desc: '+25 per second', baseCost: 60000, scale: 1.20, type: 'auto',  value: 25, level: 0 },
+  { id: 'cosmic2', name: 'Reality Punch',     desc: '+200 per click', baseCost: 350000,scale: 1.22, type: 'click', value: 200,level: 0 },
+  { id: 'multi',   name: 'Multiverse Allies', desc: '+200 per second',baseCost: 1500000,scale:1.22, type: 'auto',  value: 200,level: 0 },
+];
+
+const burstWords = ['POW!', 'BAM!', 'ZAP!', 'WHAM!', 'BOOM!', 'KAPOW!', 'THWACK!', 'SMASH!', 'WHACK!', 'CRUNCH!', 'BIFF!', 'KABOOM!'];
+
+// ===== formatting =====
+function fmt(n) {
+  if (n < 1000) return Math.floor(n).toString();
+  if (n < 1e6)  return (n/1e3).toFixed(n < 1e4 ? 2 : 1) + 'K';
+  if (n < 1e9)  return (n/1e6).toFixed(n < 1e7 ? 2 : 1) + 'M';
+  if (n < 1e12) return (n/1e9).toFixed(n < 1e10 ? 2 : 1) + 'B';
+  return (n/1e12).toFixed(2) + 'T';
+}
+
+function costOf(u) {
+  return Math.floor(u.baseCost * Math.pow(u.scale, u.level));
+}
+
+// ===== UI =====
+const counterEl = document.getElementById('counter');
+const cpsEl = document.getElementById('cps');
+const upgradesEl = document.getElementById('upgrades');
+const heroEl = document.getElementById('hero');
+const stageEl = document.getElementById('stage');
+const actionLinesEl = document.getElementById('actionLines');
+const comboEl = document.getElementById('combo');
+
+function renderUpgrades() {
+  upgradesEl.innerHTML = '';
+  upgrades.forEach(u => {
+    const cost = costOf(u);
+    const affordable = state.pts >= cost;
+    const div = document.createElement('div');
+    div.className = 'upgrade' + (affordable ? ' affordable' : ' locked');
+    div.innerHTML = `
+      <div class="upgrade-header">
+        <div class="upgrade-name">${u.name}</div>
+        <div class="upgrade-level">LV ${u.level}</div>
+      </div>
+      <div class="upgrade-desc">${u.desc}</div>
+      <div class="upgrade-cost">⬢ ${fmt(cost)} PTS</div>
+    `;
+    div.addEventListener('click', () => buyUpgrade(u.id));
+    upgradesEl.appendChild(div);
+  });
+}
+
+function updateHud() {
+  counterEl.textContent = fmt(state.pts);
+  cpsEl.textContent = `+${fmt(state.perClick)}/click • +${fmt(state.perSecond)}/sec`;
+}
+
+function bumpCounter() {
+  counterEl.classList.remove('bump');
+  void counterEl.offsetWidth;
+  counterEl.classList.add('bump');
+}
+
+// ===== upgrades =====
+function buyUpgrade(id) {
+  const u = upgrades.find(x => x.id === id);
+  const cost = costOf(u);
+  if (state.pts < cost) return;
+  state.pts -= cost;
+  u.level += 1;
+  if (u.type === 'click') state.perClick += u.value;
+  else state.perSecond += u.value;
+  updateHud();
+  renderUpgrades();
+}
+
+// ===== clicking =====
+function spawnBurst(x, y) {
+  const word = burstWords[Math.floor(Math.random() * burstWords.length)];
+  const el = document.createElement('div');
+  el.className = 'click-text';
+  el.textContent = word;
+  const rotation = (Math.random() * 24 - 12).toFixed(1) + 'deg';
+  const dx = (Math.random() * 80 - 40).toFixed(0) + 'px';
+  const dy = (-80 - Math.random() * 60).toFixed(0) + 'px';
+  el.style.setProperty('--r', rotation);
+  el.style.setProperty('--dx', dx);
+  el.style.setProperty('--dy', dy);
+  el.style.left = x + 'px';
+  el.style.top = y + 'px';
+  stageEl.appendChild(el);
+  setTimeout(() => el.remove(), 900);
+}
+
+function onHeroClick(e) {
+  state.pts += state.perClick;
+  state.combo += 1;
+  state.totalClicks += 1;
+  if (state.combo > state.bestCombo) state.bestCombo = state.combo;
+  state.comboTimer = 60; // ~1s at 60fps
+
+  playClick();
+
+  // visual hit
+  heroEl.classList.remove('hit');
+  void heroEl.offsetWidth;
+  heroEl.classList.add('hit');
+
+  // action lines flash on big combos
+  if (settings.lines && state.combo > 5) {
+    actionLinesEl.classList.add('active');
+    clearTimeout(window._lineT);
+    window._lineT = setTimeout(() => actionLinesEl.classList.remove('active'), 120);
+  }
+
+  // burst position relative to stage
+  if (settings.bursts) {
+    const rect = stageEl.getBoundingClientRect();
+    const px = (e.clientX || (rect.left + rect.width/2)) - rect.left;
+    const py = (e.clientY || (rect.top + rect.height/2)) - rect.top;
+    spawnBurst(px, py);
+  }
+
+  // combo display
+  if (state.combo >= 5) {
+    comboEl.textContent = `COMBO x${state.combo}!`;
+    comboEl.classList.add('show');
+  }
+
+  bumpCounter();
+  updateHud();
+  renderUpgrades();
+}
+
+heroEl.addEventListener('click', onHeroClick);
+heroEl.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  const t = e.touches[0];
+  onHeroClick({ clientX: t.clientX, clientY: t.clientY });
+}, { passive: false });
+
+// ===== auto income loop =====
+let lastTick = performance.now();
+function tick(now) {
+  const dt = (now - lastTick) / 1000;
+  lastTick = now;
+
+  if (state.perSecond > 0) {
+    state.pts += state.perSecond * dt;
+    counterEl.textContent = fmt(state.pts);
+    // refresh upgrade affordability less often than every frame
+    if ((now | 0) % 6 === 0) renderUpgrades();
+  }
+
+  // combo timer
+  if (state.comboTimer > 0) {
+    state.comboTimer -= dt * 60;
+    if (state.comboTimer <= 0) {
+      state.combo = 0;
+      comboEl.classList.remove('show');
+    }
+  }
+
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+// ===== settings modal =====
+const gearBtn = document.getElementById('gearBtn');
+const closeBtn = document.getElementById('closeBtn');
+const settingsModal = document.getElementById('settingsModal');
+const resetBtn = document.getElementById('resetBtn');
+
+function openSettings() {
+  // refresh stats
+  document.getElementById('statClicks').textContent = fmt(state.totalClicks);
+  document.getElementById('statCombo').textContent = state.bestCombo;
+  document.getElementById('statPerClick').textContent = fmt(state.perClick);
+  document.getElementById('statPerSec').textContent = fmt(state.perSecond);
+  settingsModal.classList.add('show');
+}
+function closeSettings() {
+  settingsModal.classList.remove('show');
+  resetBtn.classList.remove('confirm');
+  resetBtn.textContent = 'RESET PROGRESS';
+}
+
+gearBtn.addEventListener('click', openSettings);
+closeBtn.addEventListener('click', closeSettings);
+settingsModal.addEventListener('click', closeSettings);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && settingsModal.classList.contains('show')) closeSettings();
+});
+
+// toggle switches
+document.querySelectorAll('.toggle').forEach(t => {
+  t.addEventListener('click', () => {
+    const key = t.dataset.key;
+    settings[key] = !settings[key];
+    t.classList.toggle('on', settings[key]);
+    if (key === 'idle') heroEl.classList.toggle('hero-idle', settings[key]);
+    if (key === 'sound' && settings.sound) {
+      ensureAudio();
+      playClick(); // preview
+    }
+  });
+});
+
+// volume slider
+const volumeSlider = document.getElementById('volumeSlider');
+const volValue = document.getElementById('volValue');
+function updateVolumeFill() {
+  volumeSlider.style.setProperty('--fill', settings.volume + '%');
+  volValue.textContent = settings.volume;
+}
+volumeSlider.addEventListener('input', () => {
+  settings.volume = parseInt(volumeSlider.value, 10);
+  updateVolumeFill();
+});
+volumeSlider.addEventListener('change', () => {
+  // play preview on release
+  if (settings.sound) playClick();
+});
+updateVolumeFill();
+
+// reset with confirm
+resetBtn.addEventListener('click', () => {
+  if (!resetBtn.classList.contains('confirm')) {
+    resetBtn.classList.add('confirm');
+    resetBtn.textContent = 'TAP AGAIN TO CONFIRM';
+    setTimeout(() => {
+      resetBtn.classList.remove('confirm');
+      resetBtn.textContent = 'RESET PROGRESS';
+    }, 3000);
+    return;
+  }
+  // do reset
+  state.pts = 0;
+  state.perClick = 1;
+  state.perSecond = 0;
+  state.combo = 0;
+  state.totalClicks = 0;
+  state.bestCombo = 0;
+  upgrades.forEach(u => u.level = 0);
+  closeSettings();
+  updateHud();
+  renderUpgrades();
+});
+
+// init
+renderUpgrades();
+updateHud();
+</script>
+</body>
+</html>
